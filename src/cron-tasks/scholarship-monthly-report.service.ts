@@ -5,6 +5,7 @@ import { EmailService } from '@/email/email.service'
 import { Scholarship } from '@/scholarship/entities/scholarship.entity'
 import { ScholarshipRepository } from '@/scholarship/repositories/scholarship.repository'
 import { effectiveEndDay } from '@/scholarship/utils/scholarship-status.util'
+import { formatAgencyLabel } from '@/common/utils/agency-kind.util'
 import {
   currentMonthRange,
   formatMonthLabel,
@@ -73,7 +74,10 @@ export class ScholarshipMonthlyReportService {
 function toReportRow(scholarship: Scholarship) {
   return {
     studentName: scholarship.enrollment.student.name,
-    agencyName: scholarship.agency.name,
+    agencyName: formatAgencyLabel(
+      scholarship.agency.name,
+      scholarship.custom_agency_name
+    ),
     program: scholarship.enrollment.enrollment_program,
     endsAt: formatDate(effectiveEndDay(scholarship))
   }

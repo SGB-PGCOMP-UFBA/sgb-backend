@@ -23,6 +23,7 @@ import { Enrollment } from '@/enrollment/entities/enrollment.entity'
 import { CreateScholarshipDto } from '@/scholarship/dtos/create-scholarship.dto'
 import { UpdateScholarshipDto } from '@/scholarship/dtos/update-scholarship.dto'
 import { validateScholarshipDuration } from '@/common/utils/date.util'
+import { isInstitutionalAgency } from '@/common/utils/agency-kind.util'
 import {
   toCalendarDay,
   type CalendarDay
@@ -112,12 +113,14 @@ export class ScholarshipService {
     return await this.scholarshipRepository.findAllEndingOn(referenceDay)
   }
 
-  private async assertEnrollmentHasNoActiveScholarship(
-    enrollmentId: number
+  private async assertEnrollmentHasNoActiveInstitutionalScholarship(
+    enrollmentId: number,
+    excludingScholarshipId?: number
   ): Promise<void> {
     const activeScholarships =
-      await this.scholarshipRepository.countOccupyingSlotByEnrollment(
-        enrollmentId
+      await this.scholarshipRepository.countInstitutionalOccupyingSlotByEnrollment(
+        enrollmentId,
+        excludingScholarshipId
       )
 
     if (activeScholarships === 0) return
@@ -157,11 +160,22 @@ export class ScholarshipService {
     throw new BadRequestException(message)
   }
 
-  /**
-   * O término não tem limite de duração: período acima do esperado para o
-   * curso só gera aviso (no front) e notificação aos administradores. Só
-   * término antes do início é recusado.
-   */
+  private resolveCustomAgencyName(
+    agencyName: string,
+    customAgencyName: string | null | undefined
+  ): string | null {
+    if (isInstitutionalAgency(agencyName)) return null
+
+    const name = customAgencyName?.trim()
+    if (!name) {
+      throw new BadRequestException(
+        constants.exceptionMessages.scholarship.CUSTOM_AGENCY_NAME_REQUIRED
+      )
+    }
+
+    return name
+  }
+
   private assertValidPeriod(
     period: {
       scholarship_starts_at: CalendarDay
@@ -204,11 +218,16 @@ export class ScholarshipService {
         dto.student_email,
         dto.enrollment_number
       )
+    const customAgencyName = this.resolveCustomAgencyName(
+      agency.name,
+      dto.custom_agency_name
+    )
 
     const scholarship = await this.scholarshipRepository.findDuplicateForCreate(
       {
         enrollment_id: enrollment.id,
         agency_id: agency.id,
+        custom_agency_name: customAgencyName,
         allocation_id: allocation.id,
         salary: dto.salary,
         scholarship_starts_at: dto.scholarship_starts_at,
@@ -237,14 +256,17 @@ export class ScholarshipService {
       extension_ends_at: dto.extension_ends_at
     })
 
-    if (willOccupySlot) {
-      await this.assertEnrollmentHasNoActiveScholarship(enrollment.id)
+    if (willOccupySlot && isInstitutionalAgency(agency.name)) {
+      await this.assertEnrollmentHasNoActiveInstitutionalScholarship(
+        enrollment.id
+      )
 
       await this.assertAgencyHasAvailableSlot(agency, enrollment)
     }
 
     const newScholarship = await this.scholarshipRepository.create({
       agency_id: agency.id,
+      custom_agency_name: customAgencyName,
       allocation_id: allocation.id,
       enrollment_id: enrollment.id,
       scholarship_starts_at: dto.scholarship_starts_at,
@@ -283,6 +305,7 @@ export class ScholarshipService {
         exclude_id: id,
         enrollment_id: enrollment.id,
         agency_id: dto.agency_id,
+        custom_agency_name: dto.custom_agency_name,
         allocation_id: dto.allocation_id,
         salary: dto.salary,
         scholarship_starts_at: dto.scholarship_starts_at,
@@ -332,9 +355,20 @@ export class ScholarshipService {
       extension_ends_at: nextExtensionEndsAt
     })
 
-    if (willOccupySlot) {
-      const nextAgency = await this.agencyService.findOneById(
-        dto.agency_id || scholarship.agency_id
+    const nextAgency = await this.agencyService.findOneById(
+      dto.agency_id || scholarship.agency_id
+    )
+    const nextCustomAgencyName = this.resolveCustomAgencyName(
+      nextAgency.name,
+      dto.custom_agency_name === undefined
+        ? scholarship.custom_agency_name
+        : dto.custom_agency_name
+    )
+
+    if (willOccupySlot && isInstitutionalAgency(nextAgency.name)) {
+      await this.assertEnrollmentHasNoActiveInstitutionalScholarship(
+        enrollment.id,
+        scholarship.id
       )
 
       await this.assertAgencyHasAvailableSlot(
@@ -348,12 +382,12 @@ export class ScholarshipService {
       salary: dto.salary,
       extension_ends_at: nextExtensionEndsAt,
       agency_id: dto.agency_id || scholarship.agency_id,
+      custom_agency_name: nextCustomAgencyName,
       allocation_id: dto.allocation_id || scholarship.allocation_id,
       scholarship_starts_at: nextStartsAt,
       scholarship_ends_at: nextEndsAt
     })
 
-    // Editar outro campo de uma bolsa que já passava do esperado não notifica de novo.
     const periodChanged =
       toCalendarDay(nextStartsAt) !==
         toCalendarDay(scholarship.scholarship_starts_at) ||
@@ -374,10 +408,6 @@ export class ScholarshipService {
     return updated
   }
 
-  /**
-   * A bolsa já foi gravada: uma falha ao notificar não deve desfazer o
-   * salvamento nem devolver erro.
-   */
   private async notifyAdminsIfDurationExceeded(
     period: {
       scholarship_starts_at: CalendarDay
@@ -433,10 +463,6 @@ export class ScholarshipService {
     return scholarship
   }
 
-  /**
-   * Bolsas das matrículas em que o usuário é o estudante ou o orientador.
-   * Administrador não tem matrícula, então a lista dele é vazia.
-   */
   async findAllByUser(userId: number): Promise<Scholarship[]> {
     const user = await this.userRepository.findById(userId)
 

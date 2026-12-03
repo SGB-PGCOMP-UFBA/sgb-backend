@@ -62,6 +62,7 @@ describe('ScholarshipMapper.simplified', () => {
       'agency_id',
       'allocation_id',
       'created_at',
+      'custom_agency_name',
       'enrollment_id',
       'id',
       'status',
@@ -76,6 +77,14 @@ describe('ScholarshipMapper.simplified', () => {
 
     expect(simplified.salary).toBeUndefined()
   })
+
+  it('quando a bolsa é de OUTRAS, expõe o nome livre da agência', () => {
+    const simplified = ScholarshipMapper.simplified(
+      makeScholarship({ custom_agency_name: 'Projeto Petrobras' })
+    )
+
+    expect(simplified.custom_agency_name).toBe('Projeto Petrobras')
+  })
 })
 
 describe('ScholarshipMapper.detailed', () => {
@@ -87,6 +96,7 @@ describe('ScholarshipMapper.detailed', () => {
     expect(ScholarshipMapper.detailed(scholarship)).toEqual({
       id: 100,
       agency_id: 1,
+      custom_agency_name: null,
       allocation_id: 2,
       enrollment_id: 42,
       status: 'ON_GOING',
@@ -189,6 +199,20 @@ describe('ScholarshipMapper.detailedWithRelations', () => {
   })
 })
 
+describe('ScholarshipMapper.detailedWithRelations com bolsa de OUTRAS', () => {
+  it('devolve o nome livre ao lado da agência', () => {
+    const withRelations = ScholarshipMapper.detailedWithRelations(
+      makeScholarship({
+        agency: makeAgency({ id: 4, name: 'OUTRAS' }),
+        custom_agency_name: 'Projeto Petrobras'
+      })
+    )
+
+    expect(withRelations.agency?.name).toBe('OUTRAS')
+    expect(withRelations.custom_agency_name).toBe('Projeto Petrobras')
+  })
+})
+
 describe('ScholarshipMapper.detailedWithFullRelations', () => {
   it('quando a bolsa é detalhada dentro da matrícula, não repete matrícula, aluno nem orientador', () => {
     const withFullRelations = ScholarshipMapper.detailedWithFullRelations(
@@ -199,6 +223,7 @@ describe('ScholarshipMapper.detailedWithFullRelations', () => {
       'agency',
       'allocation',
       'created_at',
+      'custom_agency_name',
       'extension_ends_at',
       'id',
       'salary',
@@ -578,6 +603,7 @@ describe('ScholarshipMapper.summary', () => {
       scholarship_ends_at: scholarship.scholarship_ends_at,
       extension_ends_at: null,
       agency_name: 'CAPES',
+      custom_agency_name: null,
       allocation_name: 'REMOTO',
       enrollment_number: '2024123456',
       enrollment_program: 'MESTRADO',

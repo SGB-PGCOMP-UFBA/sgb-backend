@@ -8,11 +8,13 @@ import {
   getFirstAndLastNameFromCompleteName,
   getScholarshipsSplitedByStartingYear,
   getScholarshipsSplitedByEndingYear,
-  describeReportPeriod
+  describeReportPeriod,
+  REPORT_TABLE_LEFT_MM
 } from './pdf-reports.helper'
 import { QuadrennialReportDto } from '@/pdf-reports/dtos/quadrennial-report.dto'
 import { toCalendarDay } from '@/common/utils/calendar-day.util'
 import { formatDate } from '@/common/utils/date.util'
+import { reportAgencyName } from '@/common/utils/agency-kind.util'
 
 @Injectable()
 export class PdfReportsService {
@@ -29,7 +31,10 @@ export class PdfReportsService {
 
     for (const scholarship of scholarships) {
       const data = {
-        agency: scholarship.agency.name,
+        agency: reportAgencyName(
+          scholarship.agency.name,
+          scholarship.custom_agency_name
+        ),
         course: scholarship.enrollment.enrollment_program,
         student_name: getFirstAndLastNameFromCompleteName(
           scholarship.enrollment.student.name
@@ -57,7 +62,10 @@ export class PdfReportsService {
 
     for (const scholarship of scholarships) {
       const data = {
-        agency: scholarship.agency.name,
+        agency: reportAgencyName(
+          scholarship.agency.name,
+          scholarship.custom_agency_name
+        ),
         course: scholarship.enrollment.enrollment_program,
         student_name: getFirstAndLastNameFromCompleteName(
           scholarship.enrollment.student.name
@@ -192,10 +200,16 @@ export class PdfReportsService {
       const positionOfStartingCurrentYearTable =
         scholarshipsStartingOnPreviousYear ? 70 : 65
 
-      doc.table(25, positionOfStartingCurrentYearTable, rows, headers, {
-        fontSize: 12,
-        margins
-      })
+      doc.table(
+        REPORT_TABLE_LEFT_MM,
+        positionOfStartingCurrentYearTable,
+        rows,
+        headers,
+        {
+          fontSize: 12,
+          margins
+        }
+      )
     }
 
     doc.addPage()
@@ -265,10 +279,16 @@ export class PdfReportsService {
         ? 50
         : 55
 
-      doc.table(25, positionOfEndingCurrentYearTable, rows, headers, {
-        fontSize: 12,
-        margins
-      })
+      doc.table(
+        REPORT_TABLE_LEFT_MM,
+        positionOfEndingCurrentYearTable,
+        rows,
+        headers,
+        {
+          fontSize: 12,
+          margins
+        }
+      )
     }
 
     return doc.output('arraybuffer')

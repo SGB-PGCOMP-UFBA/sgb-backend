@@ -130,4 +130,20 @@ describe('ScholarshipMonthlyReportService', () => {
 
     expect(enviado.context.scholarships[0].endsAt).toBe('20/09/2026')
   })
+
+  it('quando a bolsa é de OUTRAS, mostra a agência junto com o nome livre', async () => {
+    scholarshipRepository.findAllEndingBetween.mockResolvedValue([
+      buildScholarship(1, 'Maria Souza', '2026-09-10', {
+        agency: makeAgency({ name: 'OUTRAS' }),
+        custom_agency_name: 'Projeto Petrobras'
+      })
+    ])
+
+    await service.notifyAdminsAboutScholarshipsEndingThisMonth()
+
+    const [enviado] = emailService.sendEmail.mock.calls[0]
+    expect(enviado.context.scholarships[0].agencyName).toBe(
+      'OUTRAS – Projeto Petrobras'
+    )
+  })
 })

@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { MoreThanOrEqual } from 'typeorm'
 import {
   deriveScholarshipStatus,
   effectiveEndDay,
   effectiveEndSql,
   occupiesSlot,
-  occupiesSlotWhere,
   toCalendarDay,
   todayAsCalendarDay
 } from './scholarship-status.util'
@@ -138,15 +136,6 @@ describe('occupiesSlot', () => {
     expect(
       occupiesSlot(periodo('2024-01-01', '2027-01-01', '2025-01-01'), HOJE)
     ).toBe(true)
-  })
-})
-
-describe('occupiesSlotWhere', () => {
-  it('ocupa vaga quando o término ou a prorrogação chegam ao dia, sem depender de a prorrogação ser nula', () => {
-    expect(occupiesSlotWhere(HOJE)).toEqual([
-      { scholarship_ends_at: MoreThanOrEqual(HOJE) },
-      { extension_ends_at: MoreThanOrEqual(HOJE) }
-    ])
   })
 })
 

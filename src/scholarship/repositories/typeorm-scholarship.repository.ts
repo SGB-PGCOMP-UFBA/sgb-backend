@@ -22,9 +22,9 @@ import {
   StatusCountRow,
   YearProgramCountRow
 } from '@/scholarship/repositories/scholarship.repository'
+import { OTHER_AGENCY_NAME } from '@/common/utils/agency-kind.util'
 import {
   occupiesSlotSql,
-  occupiesSlotWhere,
   derivedStatusSql,
   effectiveEndSql,
   scholarshipStatusPredicateSql,
@@ -185,7 +185,10 @@ export class TypeOrmScholarshipRepository implements ScholarshipRepository {
   async findDuplicateForCreate(
     criteria: DuplicateCreateCriteria
   ): Promise<Scholarship | null> {
-    return await this.repository.findOneBy({ ...criteria })
+    return await this.repository.findOneBy({
+      ...criteria,
+      custom_agency_name: criteria.custom_agency_name ?? IsNull()
+    })
   }
 
   async findDuplicateForUpdate(
@@ -195,6 +198,10 @@ export class TypeOrmScholarshipRepository implements ScholarshipRepository {
       id: Not(criteria.exclude_id),
       enrollment_id: criteria.enrollment_id,
       agency: { id: criteria.agency_id },
+      custom_agency_name:
+        criteria.custom_agency_name === null
+          ? IsNull()
+          : criteria.custom_agency_name,
       allocation: { id: criteria.allocation_id },
       salary: criteria.salary,
       scholarship_starts_at: criteria.scholarship_starts_at,
@@ -273,13 +280,27 @@ export class TypeOrmScholarshipRepository implements ScholarshipRepository {
     return rows.map((row) => row.email)
   }
 
-  async countOccupyingSlotByEnrollment(enrollmentId: number): Promise<number> {
-    return await this.repository.count({
-      where: occupiesSlotWhere().map((clause) => ({
-        enrollment_id: enrollmentId,
-        ...clause
-      }))
-    })
+  async countInstitutionalOccupyingSlotByEnrollment(
+    enrollmentId: number,
+    excludingScholarshipId?: number
+  ): Promise<number> {
+    const query = this.repository
+      .createQueryBuilder('scholarship')
+      .innerJoin('scholarship.agency', 'agency')
+      .where('scholarship.enrollment_id = :enrollmentId', { enrollmentId })
+      .andWhere(occupiesSlotSql())
+      .setParameter('today', todayAsCalendarDay())
+      .andWhere('UPPER(agency.name) != :otherAgencyName', {
+        otherAgencyName: OTHER_AGENCY_NAME
+      })
+
+    if (excludingScholarshipId) {
+      query.andWhere('scholarship.id != :excludingScholarshipId', {
+        excludingScholarshipId
+      })
+    }
+
+    return await query.getCount()
   }
 
   async countAllocatedSlots(params: SlotCountParams): Promise<number> {

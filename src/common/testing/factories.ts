@@ -154,6 +154,7 @@ export const makeScholarship = defineFactory<Scholarship>(() => ({
   id: 100,
   enrollment_id: 42,
   agency_id: 1,
+  custom_agency_name: null,
   allocation_id: 2,
   ...activeScholarship(),
   salary: 2100,

@@ -1,6 +1,13 @@
-import { IsString, IsEmail, IsOptional, IsIn, IsNumber } from 'class-validator'
+import {
+  IsString,
+  IsEmail,
+  IsOptional,
+  IsNumber,
+  MaxLength
+} from 'class-validator'
 import { Transform } from 'class-transformer'
 import { constants } from '@/common/utils/constants'
+import { CUSTOM_AGENCY_NAME_MAX_LENGTH } from '@/common/utils/agency-kind.util'
 import { IsCalendarDay } from '@/common/constraints/is-calendar-day.constraint'
 import {
   normalizeCalendarDayInput,
@@ -22,6 +29,14 @@ export class UpdateScholarshipDto {
   @IsOptional()
   @IsString()
   readonly allocation_id: number
+
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @MaxLength(CUSTOM_AGENCY_NAME_MAX_LENGTH, {
+    message: constants.exceptionMessages.scholarship.CUSTOM_AGENCY_NAME_TOO_LONG
+  })
+  @IsString()
+  readonly custom_agency_name?: string | null
 
   @IsOptional()
   @Transform(normalizeCalendarDayInput)
