@@ -5,8 +5,10 @@ import {
 } from '@nestjs/common'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  activeScholarship,
   notStartedScholarship,
   extendedScholarship,
+  dayFromToday,
   daysFromToday,
   makeAdmin,
   makeAdvisor,
@@ -27,13 +29,41 @@ const ALLOCATION = makeAllocation()
 
 const ENROLLMENT = makeEnrollment()
 
+const OTHER_AGENCY = makeAgency({
+  id: 4,
+  name: 'OUTRAS',
+  masters_degree_awarded_scholarships: 0,
+  doctorate_degree_awarded_scholarships: 0
+})
+
+/**
+ * Seis meses que contêm hoje: a bolsa ocupa vaga em qualquer data em que a
+ * suíte rode, sem passar da duração esperada do mestrado, e termina antes
+ * da prorrogação de extendedScholarship().
+ */
+const currentPeriod = () => ({
+  scholarship_starts_at: dayFromToday(-30),
+  scholarship_ends_at: dayFromToday(150)
+})
+
 const VALID_DTO = {
   student_email: 'aluno@ufba.br',
   enrollment_number: '2024123456',
   agency_name: 'CAPES',
   allocation_name: 'REMOTO',
-  scholarship_starts_at: '2026-01-01',
-  scholarship_ends_at: '2026-12-01'
+  ...currentPeriod()
+} as never
+
+/** Período relativo a hoje, para a bolsa continuar ocupando vaga em qualquer dia. */
+const ACTIVE_DTO = {
+  ...(VALID_DTO as object),
+  ...activeScholarship()
+} as never
+
+const OTHER_DTO = {
+  ...(ACTIVE_DTO as object),
+  agency_name: 'OUTRAS',
+  custom_agency_name: 'Projeto Petrobras'
 } as never
 
 function createScholarshipRepositoryMock() {
@@ -50,7 +80,7 @@ function createScholarshipRepositoryMock() {
     findDuplicateForUpdate: vi.fn().mockResolvedValue(null),
     findAllForReport: vi.fn().mockResolvedValue([]),
     findDistinctStudentEmails: vi.fn().mockResolvedValue([]),
-    countOccupyingSlotByEnrollment: vi.fn().mockResolvedValue(0),
+    countInstitutionalOccupyingSlotByEnrollment: vi.fn().mockResolvedValue(0),
     countAllocatedSlots: vi.fn().mockResolvedValue(0),
     countByProgramAndYear: vi.fn().mockResolvedValue([]),
     countByAgencyForProgramAndStatus: vi.fn().mockResolvedValue([]),
@@ -202,23 +232,115 @@ describe('ScholarshipService', () => {
       )
     })
 
-    it('quando a matrícula já tem bolsa vigente, recusa cadastrar outra', async () => {
+    it('quando a matrícula já tem bolsa institucional vigente, recusa cadastrar a segunda', async () => {
       withAllocatedSlots(3)
-      repository.countOccupyingSlotByEnrollment.mockResolvedValue(1)
+      repository.countInstitutionalOccupyingSlotByEnrollment.mockResolvedValue(
+        1
+      )
 
-      await expect(service.create(VALID_DTO)).rejects.toThrow(
-        /já possui uma bolsa vigente/
+      await expect(service.create(ACTIVE_DTO)).rejects.toThrow(
+        new BadRequestException(
+          constants.exceptionMessages.scholarship.ENROLLMENT_ALREADY_HAS_ACTIVE
+        )
       )
       expect(repository.create).not.toHaveBeenCalled()
     })
 
-    it('quando a matrícula não tem bolsa vigente, deixa cadastrar', async () => {
+    it('quando a matrícula só tem bolsa de OUTRAS vigente, deixa cadastrar a institucional', async () => {
       withAllocatedSlots(3)
-      repository.countOccupyingSlotByEnrollment.mockResolvedValue(0)
+      repository.countInstitutionalOccupyingSlotByEnrollment.mockResolvedValue(
+        0
+      )
 
-      await service.create(VALID_DTO)
+      await service.create(ACTIVE_DTO)
 
-      expect(repository.create).toHaveBeenCalled()
+      expect(
+        repository.countInstitutionalOccupyingSlotByEnrollment
+      ).toHaveBeenCalledWith(ENROLLMENT.id, undefined)
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ agency_id: AGENCY.id })
+      )
+    })
+
+    it('quando a bolsa é institucional e chega com nome livre, grava o nome nulo', async () => {
+      withAllocatedSlots(3)
+
+      await service.create({
+        ...(ACTIVE_DTO as object),
+        custom_agency_name: 'Projeto X'
+      } as never)
+
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ custom_agency_name: null })
+      )
+    })
+
+    describe('bolsa de OUTRAS', () => {
+      beforeEach(() => {
+        agencyService.findOneByName.mockResolvedValue(OTHER_AGENCY)
+      })
+
+      it('quando o estudante já tem uma CAPES vigente, aceita e grava o nome da agência', async () => {
+        repository.countInstitutionalOccupyingSlotByEnrollment.mockResolvedValue(
+          1
+        )
+
+        await service.create(OTHER_DTO)
+
+        expect(repository.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            agency_id: OTHER_AGENCY.id,
+            custom_agency_name: 'Projeto Petrobras'
+          })
+        )
+      })
+
+      it('aceita várias bolsas de OUTRAS seguidas na mesma matrícula', async () => {
+        await service.create(OTHER_DTO)
+        await service.create({
+          ...(OTHER_DTO as object),
+          custom_agency_name: 'Projeto Vale'
+        } as never)
+
+        expect(repository.create).toHaveBeenCalledTimes(2)
+        expect(
+          repository.countInstitutionalOccupyingSlotByEnrollment
+        ).not.toHaveBeenCalled()
+      })
+
+      it('não é barrada por cota, mesmo com a agência sem vaga livre', async () => {
+        withAllocatedSlots(50)
+
+        await service.create(OTHER_DTO)
+
+        expect(repository.countAllocatedSlots).not.toHaveBeenCalled()
+        expect(repository.create).toHaveBeenCalled()
+      })
+
+      it.each([undefined, '', '   '])(
+        'quando o nome da agência não vem (%o), recusa e não salva',
+        async (custom) => {
+          await expect(
+            service.create({
+              ...(OTHER_DTO as object),
+              custom_agency_name: custom
+            } as never)
+          ).rejects.toThrow(
+            new BadRequestException(
+              constants.exceptionMessages.scholarship.CUSTOM_AGENCY_NAME_REQUIRED
+            )
+          )
+          expect(repository.create).not.toHaveBeenCalled()
+        }
+      )
+
+      it('procura duplicata considerando o nome da agência', async () => {
+        await service.create(OTHER_DTO)
+
+        expect(repository.findDuplicateForCreate).toHaveBeenCalledWith(
+          expect.objectContaining({ custom_agency_name: 'Projeto Petrobras' })
+        )
+      })
     })
 
     it('quando a bolsa é cadastrada com o período já encerrado, não valida cota e salva', async () => {
@@ -286,11 +408,11 @@ describe('ScholarshipService', () => {
 
       await service.create({
         ...(VALID_DTO as object),
-        extension_ends_at: '2027-06-01'
+        extension_ends_at: dayFromToday(400)
       } as never)
 
       expect(repository.create).toHaveBeenCalledWith(
-        expect.objectContaining({ extension_ends_at: '2027-06-01' })
+        expect.objectContaining({ extension_ends_at: dayFromToday(400) })
       )
     })
 
@@ -412,8 +534,7 @@ describe('ScholarshipService', () => {
       enrollment_id: ENROLLMENT.id,
       student_email: 'aluno@ufba.br',
       status: 'ON_GOING',
-      scholarship_starts_at: '2026-01-01',
-      scholarship_ends_at: '2026-12-01'
+      ...currentPeriod()
     } as never
 
     const EXISTING = makeScholarship({ id: 900 })
@@ -461,8 +582,145 @@ describe('ScholarshipService', () => {
         scholarship_ends_at: daysFromToday(-1)
       } as never)
 
-      expect(agencyService.findOneById).not.toHaveBeenCalled()
+      expect(repository.countAllocatedSlots).not.toHaveBeenCalled()
+      expect(
+        repository.countInstitutionalOccupyingSlotByEnrollment
+      ).not.toHaveBeenCalled()
       expect(repository.update).toHaveBeenCalled()
+    })
+
+    it('quando muda para institucional e a matrícula já tem outra institucional vigente, recusa e não salva', async () => {
+      repository.findByIdAndEnrollmentId.mockResolvedValue(
+        makeScholarship({
+          id: 900,
+          agency_id: OTHER_AGENCY.id,
+          custom_agency_name: 'Projeto Petrobras'
+        })
+      )
+      repository.countInstitutionalOccupyingSlotByEnrollment.mockResolvedValue(
+        1
+      )
+
+      await expect(
+        service.update(900, {
+          ...(UPDATE_DTO as object),
+          ...activeScholarship(),
+          agency_id: AGENCY.id
+        } as never)
+      ).rejects.toThrow(
+        new BadRequestException(
+          constants.exceptionMessages.scholarship.ENROLLMENT_ALREADY_HAS_ACTIVE
+        )
+      )
+      expect(
+        repository.countInstitutionalOccupyingSlotByEnrollment
+      ).toHaveBeenCalledWith(ENROLLMENT.id, 900)
+      expect(repository.update).not.toHaveBeenCalled()
+    })
+
+    it('quando a bolsa vira institucional, limpa o nome livre da agência', async () => {
+      repository.findByIdAndEnrollmentId.mockResolvedValue(
+        makeScholarship({
+          id: 900,
+          agency_id: OTHER_AGENCY.id,
+          custom_agency_name: 'Projeto Petrobras'
+        })
+      )
+
+      await service.update(900, {
+        ...(UPDATE_DTO as object),
+        ...activeScholarship(),
+        agency_id: AGENCY.id
+      } as never)
+
+      expect(repository.update).toHaveBeenCalledWith(
+        900,
+        expect.objectContaining({ custom_agency_name: null })
+      )
+    })
+
+    describe('bolsa de OUTRAS', () => {
+      const STORED_OTHER = makeScholarship({
+        id: 900,
+        agency_id: OTHER_AGENCY.id,
+        custom_agency_name: 'Projeto Petrobras'
+      })
+
+      beforeEach(() => {
+        agencyService.findOneById.mockResolvedValue(OTHER_AGENCY)
+        repository.findByIdAndEnrollmentId.mockResolvedValue(STORED_OTHER)
+      })
+
+      it('quando o PATCH não traz o nome, mantém o gravado', async () => {
+        await service.update(900, UPDATE_DTO)
+
+        expect(repository.update).toHaveBeenCalledWith(
+          900,
+          expect.objectContaining({ custom_agency_name: 'Projeto Petrobras' })
+        )
+      })
+
+      it('quando o PATCH traz outro nome, grava o novo', async () => {
+        await service.update(900, {
+          ...(UPDATE_DTO as object),
+          custom_agency_name: 'Projeto Vale'
+        } as never)
+
+        expect(repository.update).toHaveBeenCalledWith(
+          900,
+          expect.objectContaining({ custom_agency_name: 'Projeto Vale' })
+        )
+      })
+
+      it.each([null, '', '  '])(
+        'quando o PATCH apaga o nome (%o), recusa e não salva',
+        async (custom) => {
+          await expect(
+            service.update(900, {
+              ...(UPDATE_DTO as object),
+              custom_agency_name: custom
+            } as never)
+          ).rejects.toThrow(
+            new BadRequestException(
+              constants.exceptionMessages.scholarship.CUSTOM_AGENCY_NAME_REQUIRED
+            )
+          )
+          expect(repository.update).not.toHaveBeenCalled()
+        }
+      )
+
+      it('quando muda para OUTRAS sem nome gravado nem informado, recusa', async () => {
+        repository.findByIdAndEnrollmentId.mockResolvedValue(
+          makeScholarship({ id: 900 })
+        )
+
+        await expect(
+          service.update(900, {
+            ...(UPDATE_DTO as object),
+            agency_id: OTHER_AGENCY.id
+          } as never)
+        ).rejects.toThrow(
+          constants.exceptionMessages.scholarship.CUSTOM_AGENCY_NAME_REQUIRED
+        )
+      })
+
+      it('não valida cota nem bolsa institucional vigente', async () => {
+        withAllocatedSlots(50)
+        repository.countInstitutionalOccupyingSlotByEnrollment.mockResolvedValue(
+          1
+        )
+
+        await service.update(900, {
+          ...(UPDATE_DTO as object),
+          ...activeScholarship()
+        } as never)
+
+        expect(repository.countAllocatedSlots).not.toHaveBeenCalled()
+        expect(
+          repository.countInstitutionalOccupyingSlotByEnrollment
+        ).not.toHaveBeenCalled()
+        expect(repository.update).toHaveBeenCalled()
+      })
     })
 
     it('quando o PATCH não informa a prorrogação, preserva a data que já estava gravada', async () => {
@@ -502,12 +760,12 @@ describe('ScholarshipService', () => {
 
       await service.update(900, {
         ...(UPDATE_DTO as object),
-        extension_ends_at: '2027-03-01'
+        extension_ends_at: dayFromToday(400)
       } as never)
 
       expect(repository.update).toHaveBeenCalledWith(
         900,
-        expect.objectContaining({ extension_ends_at: '2027-03-01' })
+        expect.objectContaining({ extension_ends_at: dayFromToday(400) })
       )
     })
 

@@ -51,6 +51,7 @@ export type SlotCountParams = {
 export type DuplicateCreateCriteria = {
   enrollment_id: number
   agency_id: number
+  custom_agency_name: string | null
   allocation_id: number
   salary: number
   scholarship_starts_at: CalendarDay
@@ -58,10 +59,10 @@ export type DuplicateCreateCriteria = {
 }
 
 export type DuplicateUpdateCriteria = {
-  /** A propria bolsa sendo editada nao conta como duplicata. */
   exclude_id: number
   enrollment_id: number
   agency_id: number
+  custom_agency_name?: string | null
   allocation_id: number
   salary: number
   scholarship_starts_at: CalendarDay
@@ -103,7 +104,10 @@ export abstract class ScholarshipRepository {
     filters: ScholarshipFilters
   ): Promise<string[]>
 
-  abstract countOccupyingSlotByEnrollment(enrollmentId: number): Promise<number>
+  abstract countInstitutionalOccupyingSlotByEnrollment(
+    enrollmentId: number,
+    excludingScholarshipId?: number
+  ): Promise<number>
   abstract countAllocatedSlots(params: SlotCountParams): Promise<number>
   abstract countByProgramAndYear(
     agencyName?: string

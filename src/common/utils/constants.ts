@@ -91,7 +91,11 @@ const constants = {
         'Já existe uma bolsa cadastrada com os mesmos detalhes informados.',
       NO_SLOTS_AVAILABLE: 'Não há vagas disponíveis para esta bolsa.',
       ENROLLMENT_ALREADY_HAS_ACTIVE:
-        'Esta matrícula já possui uma bolsa vigente. Finalize a bolsa atual antes de cadastrar outra.',
+        'Esta matrícula já possui uma bolsa institucional vigente (CAPES, CNPQ ou FAPESB). Só é possível adicionar bolsas de OUTRAS.',
+      CUSTOM_AGENCY_NAME_REQUIRED:
+        'Informe a sigla da agência para bolsas de OUTRAS (ex.: FUNDECT, FAPEMA, FAPERJ).',
+      CUSTOM_AGENCY_NAME_TOO_LONG:
+        'A sigla da agência deve ter no máximo 30 caracteres.',
       QUOTA_NOT_CONFIGURED:
         'Não há vagas concedidas cadastradas para esta bolsa.'
     },

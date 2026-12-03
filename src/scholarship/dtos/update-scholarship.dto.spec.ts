@@ -56,4 +56,19 @@ describe('UpdateScholarshipDto', () => {
       expect(errors).toEqual(['scholarship_ends_at'])
     }
   )
+
+  it('quando o nome livre chega com espaços, grava sem eles', async () => {
+    const { dto, errors } = await parse({
+      custom_agency_name: '  Projeto Vale '
+    })
+
+    expect(errors).toEqual([])
+    expect(dto.custom_agency_name).toBe('Projeto Vale')
+  })
+
+  it('quando a sigla passa de 30 caracteres, recusa', async () => {
+    const { errors } = await parse({ custom_agency_name: 'a'.repeat(31) })
+
+    expect(errors).toEqual(['custom_agency_name'])
+  })
 })

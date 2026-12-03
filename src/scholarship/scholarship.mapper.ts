@@ -36,10 +36,6 @@ export interface AgencyScholarshipReport {
 
 type ReportBucket = 'onGoingCount' | 'extendedCount' | 'finishedCount'
 
-/**
- * Status que o relatório do período conta. INACTIVE não entra: a consulta só
- * traz bolsas já iniciadas na data de referência.
- */
 const REPORT_BUCKET_BY_STATUS: Record<string, ReportBucket> = {
   [ScholarshipStatusEnum.ON_GOING]: 'onGoingCount',
   [ScholarshipStatusEnum.EXTENDED]: 'extendedCount',
@@ -70,6 +66,7 @@ export class ScholarshipMapper {
     return {
       id: scholarship.id,
       agency_id: scholarship.agency_id,
+      custom_agency_name: scholarship.custom_agency_name ?? null,
       allocation_id: scholarship.allocation_id,
       enrollment_id: scholarship.enrollment_id,
       status: deriveScholarshipStatus(scholarship),
@@ -117,6 +114,7 @@ export class ScholarshipMapper {
       created_at: scholarship.created_at,
       updated_at: scholarship.updated_at,
       agency,
+      custom_agency_name: scholarship.custom_agency_name ?? null,
       allocation,
       enrollment,
       student,
@@ -135,6 +133,7 @@ export class ScholarshipMapper {
       scholarship_ends_at: scholarship.scholarship_ends_at,
       extension_ends_at: scholarship.extension_ends_at,
       agency_name: scholarship.agency?.name ?? null,
+      custom_agency_name: scholarship.custom_agency_name ?? null,
       allocation_name: scholarship.allocation?.name ?? null,
       enrollment_number: enrollment?.enrollment_number ?? null,
       enrollment_program: enrollment?.enrollment_program ?? null,
@@ -166,6 +165,7 @@ export class ScholarshipMapper {
       created_at: scholarship.created_at,
       updated_at: scholarship.updated_at,
       agency,
+      custom_agency_name: scholarship.custom_agency_name ?? null,
       allocation
     }
   }
@@ -224,13 +224,6 @@ export class ScholarshipMapper {
     return result
   }
 
-  /**
-   * Monta o relatório de bolsas do período por agência. As agências vêm do
-   * banco (`agencyNames`, já na ordem de exibição) e aparecem mesmo sem bolsas;
-   * uma agência que só existe nas linhas da consulta entra no fim. Cada linha
-   * cai em exatamente um balde de status real, e os totais são a soma dos
-   * baldes, para que total e subtotais sempre fechem.
-   */
   static countAllScholarshipsGroupingBetweenDates(
     counts: AgencyStatusCountRow[],
     agencyNames: string[]

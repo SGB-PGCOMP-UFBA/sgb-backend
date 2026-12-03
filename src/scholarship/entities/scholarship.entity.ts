@@ -24,6 +24,9 @@ export class Scholarship {
   @Column({ nullable: false })
   agency_id: number
 
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  custom_agency_name: string | null
+
   @Column({ nullable: true, default: null })
   allocation_id: number
 

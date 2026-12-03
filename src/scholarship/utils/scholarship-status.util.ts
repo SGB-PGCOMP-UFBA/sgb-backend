@@ -1,4 +1,3 @@
-import { MoreThanOrEqual } from 'typeorm'
 import {
   toCalendarDay,
   todayAsCalendarDay
@@ -64,15 +63,6 @@ export function occupiesSlot(
     deriveScholarshipStatus(period, referenceDay) !==
     ScholarshipStatusEnum.FINISHED
   )
-}
-
-export function occupiesSlotWhere(
-  referenceDay: string = todayAsCalendarDay()
-): Record<string, unknown>[] {
-  return [
-    { scholarship_ends_at: MoreThanOrEqual(referenceDay) },
-    { extension_ends_at: MoreThanOrEqual(referenceDay) }
-  ]
 }
 
 export function effectiveEndSql(alias = 'scholarship'): string {

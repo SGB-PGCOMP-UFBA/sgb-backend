@@ -10,10 +10,6 @@ export function getFirstAndLastNameFromCompleteName(name: string) {
   return `${names[0]}`
 }
 
-/**
- * Ano do dia de calendário. `new Date('2026-01-01')` é meia-noite UTC, que no
- * fuso do Brasil ainda é 2025; por isso o ano sai do texto do dia.
- */
 function calendarYear(value: Date | string): number {
   return Number(toCalendarDay(value).slice(0, 4))
 }
@@ -43,6 +39,7 @@ export function getScholarshipsSplitedByEndingYear(scholarships) {
     return acc
   }, {})
 }
+export const REPORT_TABLE_LEFT_MM = 15
 
 export const HEADERS_FOR_SCHOLARSHIPS_STARTING_CURRENT_YEAR = [
   {
@@ -50,7 +47,7 @@ export const HEADERS_FOR_SCHOLARSHIPS_STARTING_CURRENT_YEAR = [
     name: 'agency',
     prompt: 'Agência',
     align: 'center',
-    width: 30,
+    width: 50,
     padding: 0
   },
   {
@@ -93,7 +90,7 @@ export const HEADERS_FOR_SCHOLARSHIPS_ENDING_CURRENT_YEAR = [
     name: 'agency',
     prompt: 'Agência',
     align: 'center',
-    width: 30,
+    width: 50,
     padding: 0
   },
   {

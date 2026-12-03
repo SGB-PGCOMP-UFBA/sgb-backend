@@ -109,6 +109,54 @@ describe('TypeOrmScholarshipRepository', () => {
     )
   })
 
+  it('findDuplicateForCreate trata o nome livre nulo como IS NULL', async () => {
+    await repository.findDuplicateForCreate({
+      enrollment_id: 42,
+      agency_id: 1,
+      custom_agency_name: null,
+      allocation_id: 2,
+      salary: 2100,
+      scholarship_starts_at: '2026-03-01',
+      scholarship_ends_at: '2027-02-28'
+    })
+
+    expect(typeorm.findOneBy).toHaveBeenCalledWith(
+      expect.objectContaining({ custom_agency_name: IsNull() })
+    )
+  })
+
+  describe('countInstitutionalOccupyingSlotByEnrollment', () => {
+    it('conta só as bolsas vigentes da matrícula que não são de OUTRAS', async () => {
+      await repository.countInstitutionalOccupyingSlotByEnrollment(42)
+
+      expect(queryBuilder.innerJoin).toHaveBeenCalledWith(
+        'scholarship.agency',
+        'agency'
+      )
+      expect(queryBuilder.where).toHaveBeenCalledWith(
+        'scholarship.enrollment_id = :enrollmentId',
+        { enrollmentId: 42 }
+      )
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining('GREATEST')
+      )
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'UPPER(agency.name) != :otherAgencyName',
+        { otherAgencyName: 'OUTRAS' }
+      )
+      expect(queryBuilder.getCount).toHaveBeenCalled()
+    })
+
+    it('quando pedido, exclui a própria bolsa da contagem', async () => {
+      await repository.countInstitutionalOccupyingSlotByEnrollment(42, 900)
+
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'scholarship.id != :excludingScholarshipId',
+        { excludingScholarshipId: 900 }
+      )
+    })
+  })
+
   describe('countAllocatedSlots', () => {
     it('filtra por programa e só conta bolsas que ocupam vaga', async () => {
       await repository.countAllocatedSlots({ program: 'MESTRADO' })
