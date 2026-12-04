@@ -24,6 +24,8 @@ export type AgencyStatusCountRow = {
   status: string
   masters_count: string
   phd_count: string
+  extended_masters_count: string
+  extended_phd_count: string
 }
 
 export type ScholarshipReportCriteria = {

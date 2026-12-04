@@ -11,13 +11,17 @@ function reportRow(
   agencyName: string,
   status: string,
   mastersCount: unknown,
-  phdCount: unknown
+  phdCount: unknown,
+  extendedMastersCount: unknown = 0,
+  extendedPhdCount: unknown = 0
 ) {
   return {
     agency_name: agencyName,
     status,
     masters_count: mastersCount,
-    phd_count: phdCount
+    phd_count: phdCount,
+    extended_masters_count: extendedMastersCount,
+    extended_phd_count: extendedPhdCount
   }
 }
 
@@ -404,7 +408,7 @@ describe('ScholarshipMapper.countAllScholarshipsGroupingBetweenDates', () => {
   it.each([
     ['FINISHED', 'finishedCount'],
     ['ON_GOING', 'onGoingCount'],
-    ['EXTENDED', 'extendedCount']
+    ['EXTENDED', 'onGoingCount']
   ])(
     'quando a linha do relatório tem um status real, joga as contagens no balde daquele status (%s, %s)',
     (status, bucket) => {
@@ -437,39 +441,67 @@ describe('ScholarshipMapper.countAllScholarshipsGroupingBetweenDates', () => {
     const cnpq = findAgency(
       report([
         reportRow('CNPQ', 'ON_GOING', 2, 1),
-        reportRow('CNPQ', 'EXTENDED', 1, 0),
-        reportRow('CNPQ', 'FINISHED', 5, 3)
+        reportRow('CNPQ', 'EXTENDED', 1, 0, 1, 0),
+        reportRow('CNPQ', 'FINISHED', 5, 3, 2, 1)
       ]),
       'CNPQ'
     )
 
-    expect(cnpq.onGoingCount).toEqual({ masters: 2, phd: 1 })
-    expect(cnpq.extendedCount).toEqual({ masters: 1, phd: 0 })
+    expect(cnpq.onGoingCount).toEqual({ masters: 3, phd: 1 })
+    expect(cnpq.extendedCount).toEqual({ masters: 3, phd: 1 })
     expect(cnpq.finishedCount).toEqual({ masters: 5, phd: 3 })
     expect(cnpq.totalMasters).toBe(8)
     expect(cnpq.totalPhd).toBe(4)
   })
 
-  it('o total geral fecha com a soma dos baldes, por programa e no todo', () => {
+  it('o total geral fecha com em andamento + finalizadas, sem somar as prorrogadas de novo', () => {
     const capes = findAgency(
       report([
         reportRow('CAPES', 'ON_GOING', 7, 5),
-        reportRow('CAPES', 'EXTENDED', 1, 2),
-        reportRow('CAPES', 'FINISHED', 2, 1)
+        reportRow('CAPES', 'EXTENDED', 1, 2, 1, 2),
+        reportRow('CAPES', 'FINISHED', 2, 1, 1, 0)
       ]),
       'CAPES'
     )
-    const buckets = [
-      capes.onGoingCount,
-      capes.extendedCount,
-      capes.finishedCount
-    ]
+    const buckets = [capes.onGoingCount, capes.finishedCount]
     const sum = (key: 'masters' | 'phd') =>
       buckets.reduce((acc, bucket) => acc + bucket[key], 0)
 
     expect(capes.totalMasters).toBe(sum('masters'))
     expect(capes.totalPhd).toBe(sum('phd'))
     expect(capes.scholarshipsTotal).toBe(18)
+  })
+
+  it('quando a bolsa foi prorrogada e terminou no período, conta como finalizada e como prorrogada', () => {
+    const fapesb = findAgency(
+      report([reportRow('FAPESB', 'FINISHED', 1, 0, 1, 0)]),
+      'FAPESB'
+    )
+
+    expect(fapesb.finishedCount).toEqual({ masters: 1, phd: 0 })
+    expect(fapesb.extendedCount).toEqual({ masters: 1, phd: 0 })
+    expect(fapesb.onGoingCount).toEqual({ masters: 0, phd: 0 })
+    expect(fapesb.scholarshipsTotal).toBe(1)
+  })
+
+  it('quando a prorrogação segue em curso no dia de referência, conta como em andamento e como prorrogada', () => {
+    const capes = findAgency(
+      report([reportRow('CAPES', 'EXTENDED', 0, 1, 0, 1)]),
+      'CAPES'
+    )
+
+    expect(capes.onGoingCount).toEqual({ masters: 0, phd: 1 })
+    expect(capes.extendedCount).toEqual({ masters: 0, phd: 1 })
+    expect(capes.scholarshipsTotal).toBe(1)
+  })
+
+  it('quando as prorrogadas chegam como string do driver, converte para número', () => {
+    const capes = findAgency(
+      report([reportRow('CAPES', 'FINISHED', '2', '1', '1', '1')]),
+      'CAPES'
+    )
+
+    expect(capes.extendedCount).toEqual({ masters: 1, phd: 1 })
   })
 
   it.each(['INACTIVE', 'ACTIVE', 'QUALQUER'])(

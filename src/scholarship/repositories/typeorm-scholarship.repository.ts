@@ -27,6 +27,7 @@ import {
   occupiesSlotSql,
   derivedStatusSql,
   effectiveEndSql,
+  extensionStartedSql,
   scholarshipStatusPredicateSql,
   todayAsCalendarDay,
   toCalendarDay,
@@ -405,7 +406,11 @@ export class TypeOrmScholarshipRepository implements ScholarshipRepository {
         `agency.name AS agency_name`,
         `${derivedStatusSql()} AS status`,
         `SUM(CASE WHEN enrollment.enrollment_program = 'MESTRADO' THEN 1 ELSE 0 END) AS masters_count`,
-        `SUM(CASE WHEN enrollment.enrollment_program = 'DOUTORADO' THEN 1 ELSE 0 END) AS phd_count`
+        `SUM(CASE WHEN enrollment.enrollment_program = 'DOUTORADO' THEN 1 ELSE 0 END) AS phd_count`,
+        // A condição de início do período, abaixo, já garante que a prorrogação
+        // termina depois dele: basta ela existir e ter começado até `:today`.
+        `SUM(CASE WHEN enrollment.enrollment_program = 'MESTRADO' AND ${extensionStartedSql()} THEN 1 ELSE 0 END) AS extended_masters_count`,
+        `SUM(CASE WHEN enrollment.enrollment_program = 'DOUTORADO' AND ${extensionStartedSql()} THEN 1 ELSE 0 END) AS extended_phd_count`
       ])
       .groupBy(`agency.name`)
       .addGroupBy(derivedStatusSql())
