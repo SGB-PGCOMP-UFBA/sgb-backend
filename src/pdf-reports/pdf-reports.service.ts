@@ -360,7 +360,6 @@ export class PdfReportsService {
       // Estrutura de dados
       const tableBody: any[][] = [
         ['Em Andamento', agency.onGoingCount.masters, agency.onGoingCount.phd],
-        ['Prorrogadas', agency.extendedCount.masters, agency.extendedCount.phd],
         ['Concluídas', agency.finishedCount.masters, agency.finishedCount.phd],
         [
           {
@@ -391,6 +390,16 @@ export class PdfReportsService {
             colSpan: 2,
             styles: { halign: 'center', fontStyle: 'bold' }
           }
+        ],
+        // Subconjunto das bolsas acima (em andamento ou concluídas): fica fora
+        // do total para não ser somado duas vezes.
+        [
+          {
+            content: 'Prorrogadas no período (já incluídas no total)',
+            styles: { fontStyle: 'italic' }
+          },
+          agency.extendedCount.masters,
+          agency.extendedCount.phd
         ]
       ]
 

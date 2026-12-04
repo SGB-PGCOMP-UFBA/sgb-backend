@@ -34,11 +34,17 @@ export interface AgencyScholarshipReport {
   finishedCount: DegreeCount
 }
 
-type ReportBucket = 'onGoingCount' | 'extendedCount' | 'finishedCount'
+type ReportBucket = 'onGoingCount' | 'finishedCount'
 
+/**
+ * Cada bolsa do período cai em um só balde pelo status no dia de referência:
+ * em andamento (com ou sem prorrogação) ou finalizada. O total é a soma
+ * desses dois. `extendedCount` não é balde: conta as bolsas prorrogadas no
+ * período, que também estão em andamento ou finalizadas.
+ */
 const REPORT_BUCKET_BY_STATUS: Record<string, ReportBucket> = {
   [ScholarshipStatusEnum.ON_GOING]: 'onGoingCount',
-  [ScholarshipStatusEnum.EXTENDED]: 'extendedCount',
+  [ScholarshipStatusEnum.EXTENDED]: 'onGoingCount',
   [ScholarshipStatusEnum.FINISHED]: 'finishedCount'
 }
 
@@ -249,6 +255,10 @@ export class ScholarshipMapper {
 
       agency[bucket].masters += masters
       agency[bucket].phd += phd
+      agency.extendedCount.masters += toAggregateNumber(
+        row.extended_masters_count
+      )
+      agency.extendedCount.phd += toAggregateNumber(row.extended_phd_count)
       agency.totalMasters += masters
       agency.totalPhd += phd
       agency.scholarshipsTotal += masters + phd

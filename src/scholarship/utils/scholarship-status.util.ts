@@ -69,6 +69,16 @@ export function effectiveEndSql(alias = 'scholarship'): string {
   return `GREATEST(${alias}.scholarship_ends_at, ${alias}.extension_ends_at)`
 }
 
+/**
+ * A bolsa tem prorrogação de fato (termina depois do fim original) e ela já
+ * tinha começado em `:today`, o dia seguinte ao fim original. Vale também
+ * para bolsas cuja prorrogação já acabou: o relatório do período conta quem
+ * foi prorrogado nele, e não só quem segue prorrogado no último dia.
+ */
+export function extensionStartedSql(alias = 'scholarship'): string {
+  return `(${alias}.extension_ends_at > ${alias}.scholarship_ends_at AND ${alias}.scholarship_ends_at < CAST(:today AS date))`
+}
+
 export function occupiesSlotSql(alias = 'scholarship'): string {
   return `${effectiveEndSql(alias)} >= CAST(:today AS date)`
 }

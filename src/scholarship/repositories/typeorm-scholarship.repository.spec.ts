@@ -281,6 +281,30 @@ describe('TypeOrmScholarshipRepository', () => {
         { searchStart: '2023-01-01' }
       )
     })
+
+    it('conta como prorrogada, por modalidade, a bolsa cuja prorrogação começou até o dia de referência, mesmo que já tenha terminado', async () => {
+      await repository.countAsReportBetweenDates({
+        start_period: '2021-01-01',
+        end_period: '2024-12-31'
+      })
+
+      const [columns]: [string[]] = queryBuilder.select.mock.calls[0]
+
+      for (const [program, alias] of [
+        ['MESTRADO', 'extended_masters_count'],
+        ['DOUTORADO', 'extended_phd_count']
+      ]) {
+        const column = columns.find((c) => c.endsWith(`AS ${alias}`))
+        expect(column).toBeDefined()
+        expect(column).toContain(`enrollment.enrollment_program = '${program}'`)
+        expect(column).toContain(
+          'scholarship.extension_ends_at > scholarship.scholarship_ends_at'
+        )
+        expect(column).toContain(
+          'scholarship.scholarship_ends_at < CAST(:today AS date)'
+        )
+      }
+    })
   })
 
   describe('countAsReportBetweenDates sem datas', () => {
