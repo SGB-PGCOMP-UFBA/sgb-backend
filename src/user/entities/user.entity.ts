@@ -7,7 +7,6 @@ import {
   Index,
   OneToMany,
   PrimaryGeneratedColumn,
-  Unique,
   UpdateDateColumn
 } from 'typeorm'
 import { Enrollment } from '@/enrollment/entities/enrollment.entity'
@@ -35,7 +34,6 @@ import { UserType } from '@/user/user-type.constant'
   unique: true,
   where: `"role" IN ('STUDENT', 'ADMIN') AND "deleted_at" IS NULL`
 })
-@Unique('UQ_USERS_LEGACY', ['legacy_table', 'legacy_id'])
 @Index('UQ_USERS_PHONE_NUMBER_ADMIN', ['phone_number'], {
   unique: true,
   where: `"role" = 'ADMIN' AND "deleted_at" IS NULL`
@@ -73,12 +71,6 @@ export class User {
   /** Só orientadores. */
   @Column({ type: 'boolean', nullable: false, default: false })
   has_admin_privileges: boolean
-
-  @Column({ type: 'varchar', nullable: true, select: false })
-  legacy_table?: string | null
-
-  @Column({ type: 'integer', nullable: true, select: false })
-  legacy_id?: number | null
 
   @CreateDateColumn()
   created_at: Date
