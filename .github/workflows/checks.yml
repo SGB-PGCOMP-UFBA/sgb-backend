@@ -80,3 +80,12 @@ jobs:
         run: npm run db:migrate
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/sgb_db
+
+      # Com todas as migrations aplicadas, gerar uma migration a partir das
+      # entidades não pode encontrar nada: qualquer diferença quer dizer que
+      # entidade e migration discordam, e o próximo `migration:generate`
+      # tentaria "corrigir" o banco, às vezes apagando e recriando colunas.
+      - name: "Check Schema Drift"
+        run: npm run db:check-drift
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/sgb_db

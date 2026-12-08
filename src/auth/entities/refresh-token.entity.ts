@@ -3,9 +3,12 @@ import {
   CreateDateColumn,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   PrimaryColumn,
   UpdateDateColumn
 } from 'typeorm'
+import { User } from '@/user/entities/user.entity'
 
 @Entity('refresh_token')
 @Index('IDX_REFRESH_TOKEN_USER', ['user_id'])
@@ -19,6 +22,13 @@ export class RefreshToken {
 
   @Column({ type: 'integer', nullable: false })
   user_id: number
+
+  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @JoinColumn({
+    name: 'user_id',
+    foreignKeyConstraintName: 'FK_REFRESH_TOKEN_USER'
+  })
+  user: User
 
   @Column({ type: 'varchar', nullable: false, unique: true })
   token_hash: string

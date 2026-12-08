@@ -3,11 +3,14 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
+  Index,
   PrimaryGeneratedColumn,
   UpdateDateColumn
 } from 'typeorm'
 
 @Entity('embed_notification')
+@Index('IDX_OWNER_ID', ['owner_id'])
+@Index('IDX_OWNER_TYPE', ['owner_type'])
 export class EmbedNotification {
   @PrimaryGeneratedColumn()
   id: number
