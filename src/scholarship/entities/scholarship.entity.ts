@@ -39,7 +39,7 @@ export class Scholarship {
   @Column({ type: 'date', nullable: true })
   extension_ends_at: CalendarDay | null
 
-  @Column({ nullable: true })
+  @Column({ type: 'numeric', precision: 8, scale: 2, nullable: true })
   salary: number
 
   @CreateDateColumn()
@@ -51,15 +51,33 @@ export class Scholarship {
   @DeleteDateColumn({ type: 'timestamptz', nullable: true })
   deleted_at: Date | null
 
-  @ManyToOne(() => Enrollment, (enrollment) => enrollment.scholarships)
-  @JoinColumn({ name: 'enrollment_id' })
+  @ManyToOne(() => Enrollment, (enrollment) => enrollment.scholarships, {
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+  })
+  @JoinColumn({
+    name: 'enrollment_id',
+    foreignKeyConstraintName: 'fk_scholarship_enrollment'
+  })
   enrollment: Enrollment
 
-  @ManyToOne(() => Agency, (agency) => agency.scholarships)
-  @JoinColumn({ name: 'agency_id' })
+  @ManyToOne(() => Agency, (agency) => agency.scholarships, {
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+  })
+  @JoinColumn({
+    name: 'agency_id',
+    foreignKeyConstraintName: 'fk_scholarship_agency'
+  })
   agency: Agency
 
-  @ManyToOne(() => Allocation, (allocation) => allocation.scholarships)
-  @JoinColumn({ name: 'allocation_id' })
+  @ManyToOne(() => Allocation, (allocation) => allocation.scholarships, {
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+  })
+  @JoinColumn({
+    name: 'allocation_id',
+    foreignKeyConstraintName: 'fk_scholarship_allocation'
+  })
   allocation: Allocation
 }

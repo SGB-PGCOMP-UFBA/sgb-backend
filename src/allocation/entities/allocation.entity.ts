@@ -14,7 +14,7 @@ export class Allocation {
   @PrimaryGeneratedColumn()
   id: number
 
-  @Column({ nullable: false })
+  @Column({ type: 'varchar', length: 80, nullable: false })
   name: string
 
   @CreateDateColumn()

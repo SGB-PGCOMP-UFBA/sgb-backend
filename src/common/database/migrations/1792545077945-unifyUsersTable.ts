@@ -101,6 +101,10 @@ export class UnifyUsersTable1792545077945 implements MigrationInterface {
     await queryRunner.query(`DROP TABLE "admin", "advisor", "student"`)
   }
 
+  /**
+   * Depois da DropLegacyColumnsFromUsers, `legacy_table` e `legacy_id` voltam
+   * vazios: este down ainda recria as tabelas antigas, mas com ids novos.
+   */
   public async down(queryRunner: QueryRunner): Promise<void> {
     await assignLegacyIdsToNewUsers(queryRunner)
     await createLegacyTables(queryRunner)

@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   CreateDateColumn,
   DeleteDateColumn,
@@ -19,6 +20,10 @@ import { Scholarship } from '@/scholarship/entities/scholarship.entity'
   unique: true,
   where: `"deleted_at" IS NULL`
 })
+@Check(
+  'CHK_ENROLLMENT_PROGRAM',
+  `"enrollment_program" IN ('MESTRADO', 'DOUTORADO')`
+)
 export class Enrollment {
   @PrimaryGeneratedColumn()
   id: number
@@ -32,10 +37,10 @@ export class Enrollment {
   @Column({ type: 'date', nullable: false })
   enrollment_date: CalendarDay
 
-  @Column({ nullable: false, length: 15 })
+  @Column({ type: 'char', length: 15, nullable: false })
   enrollment_number: string
 
-  @Column({ nullable: false, enum: ['MESTRADO', 'DOUTORADO'] })
+  @Column({ type: 'varchar', length: 20, nullable: false })
   enrollment_program: string
 
   @Column({ type: 'date', nullable: true })
@@ -53,11 +58,23 @@ export class Enrollment {
   @OneToMany(() => Scholarship, (scholarship) => scholarship.enrollment)
   scholarships: Scholarship[]
 
-  @ManyToOne(() => User, (student) => student.enrollments)
-  @JoinColumn({ name: 'student_id' })
+  @ManyToOne(() => User, (student) => student.enrollments, {
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+  })
+  @JoinColumn({
+    name: 'student_id',
+    foreignKeyConstraintName: 'fk_enrollment_student'
+  })
   student: User
 
-  @ManyToOne(() => User, (advisor) => advisor.advised_enrollments)
-  @JoinColumn({ name: 'advisor_id' })
+  @ManyToOne(() => User, (advisor) => advisor.advised_enrollments, {
+    onDelete: 'CASCADE',
+    onUpdate: 'CASCADE'
+  })
+  @JoinColumn({
+    name: 'advisor_id',
+    foreignKeyConstraintName: 'fk_enrollment_advisor'
+  })
   advisor: User
 }
