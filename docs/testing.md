@@ -96,11 +96,65 @@ expect(Object.values(error.constraints ?? {})[0]).toBe('Informe a sigla da agên
 
 O e2e é Playwright e mora no `sgb-frontend` (ver o `docs/testing.md` de lá);
 roda no GitHub Actions do front, que sobe banco, Mailpit, esta API e o front no
-próprio job. Este repositório fornece a API e o banco do e2e:
+próprio job. Este repositório fornece a API e o banco do e2e.
+
+### Subir e derrubar
 
 ```bash
-docker compose --profile e2e up -d   # Postgres em :5434 (sgb_e2e) e Mailpit (http://localhost:8025)
-cp .env.e2e.example .env.e2e
+npm run e2e:up       # Postgres :5434 (sgb_e2e), Mailpit :1025/:8025, build, migrations, seed e API em :3334
+npm run e2e:status   # API e containers de pé?
+npm run e2e:down     # para a API e derruba os containers
+```
+
+`scripts/e2e-env.sh` faz o trabalho:
+
+- Instala as dependências se faltar `node_modules`, sobe `db-e2e` e `mailpit`
+  no projeto docker `sgb-e2e` (`docker compose --wait`), roda `npm run build`
+  só se o `dist/` faltar ou estiver mais velho que o código, aplica as
+  migrations, roda o seed e sobe a API em background (pid e log em
+  `.e2e/<projeto>/`, ignorado pelo git). No fim imprime as URLs da API e do
+  Mailpit.
+- Rodar `e2e:up` de novo reinicia a API do mesmo projeto e refaz o seed: o
+  banco volta ao estado inicial. A API de outro projeto não é tocada.
+- Antes de mexer em qualquer coisa, falha com código ≠ 0 e uma mensagem curta
+  se a porta da API, do banco ou do Mailpit estiver ocupada por outro processo.
+- O front completo sobe pelo `npm run dev:e2e` do `sgb-frontend`, que acha este
+  repositório por `SGB_BACKEND_DIR` (padrão: pasta irmã) e chama o `e2e:up`.
+
+Variáveis do ambiente:
+
+- Vêm do `.env.e2e.example`, versionado e só com valores de teste. Se existir
+  um `.env.e2e`, ele sobrescreve o que repetir (`--env-file-if-exists`); não é
+  preciso criá-lo. `e2e:prepare` e `e2e:start` leem os mesmos arquivos.
+- `src/config/env-files.spec.ts` (no `npm test`, portanto no CI) falha quando
+  `.env.example`, `.env.e2e.example` e `EnvironmentVariables` não têm as mesmas
+  variáveis, e quando o `.env.e2e.example` deixa de passar na validação ou nas
+  travas do e2e.
+
+Portas e projeto trocam por variável, para rodar duas cópias ao mesmo tempo
+(por exemplo, duas worktrees) ou desviar de outro serviço na mesma porta. Elas
+vencem o que estiver nos arquivos de env:
+
+| Variável | Padrão | Para quê |
+| --- | --- | --- |
+| `SGB_E2E_API_PORT` | 3334 | API |
+| `SGB_E2E_DB_PORT` | 5434 | Postgres do e2e |
+| `SGB_E2E_SMTP_PORT` | 1025 | SMTP do Mailpit |
+| `SGB_E2E_MAILPIT_PORT` | 8025 | Painel do Mailpit |
+| `SGB_E2E_WEB_PORT` | 4173 | Origem do front no CORS (`http://localhost:<porta>`) |
+| `SGB_E2E_PROJECT` | sgb-e2e | Projeto do docker compose |
+
+Use as mesmas variáveis no `e2e:status` e no `e2e:down` de uma cópia com
+portas trocadas. Duas cópias podem sair do mesmo diretório (por exemplo, duas
+worktrees do front apontando para o mesmo back), com `SGB_E2E_PROJECT` e
+portas diferentes. O limite: se o código do back mudar com uma cópia no ar, o
+`e2e:up` da outra rebuilda o `dist/` que a primeira usa; rode `e2e:up` de novo
+nela.
+
+Passo a passo manual, se precisar de um passo isolado:
+
+```bash
+docker compose -p sgb-e2e --profile e2e up -d --wait db-e2e mailpit
 npm run build
 npm run e2e:prepare                  # migrations + seed no sgb_e2e
 npm run e2e:start                    # API do e2e em http://localhost:3334

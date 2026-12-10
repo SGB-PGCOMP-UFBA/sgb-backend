@@ -14,12 +14,10 @@ services:
       - mynetwork
     restart: always
 
-  # Ambiente e2e local, igual ao que o GitHub Actions do front sobe no job.
-  # Só sobe com `docker compose --profile e2e up -d`. O banco é descartável
-  # (tmpfs) e o Mailpit recebe os e-mails sem entregar a ninguém.
+  # Ambiente e2e: suba com `npm run e2e:up` (docs/testing.md). Sem
+  # container_name fixo e com portas SGB_E2E_* para duas cópias rodarem juntas.
   db-e2e:
     image: postgres:17
-    container_name: sgb-api-database-e2e
     profiles: ["e2e"]
     environment:
       POSTGRES_USER: postgres
@@ -28,15 +26,19 @@ services:
     tmpfs:
       - /var/lib/postgresql/data
     ports:
-      - "5434:5432"
+      - "${SGB_E2E_DB_PORT:-5434}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d sgb_e2e"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
 
   mailpit:
     image: axllent/mailpit:v1.27
-    container_name: sgb-mailpit
     profiles: ["e2e"]
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "${SGB_E2E_SMTP_PORT:-1025}:1025"
+      - "${SGB_E2E_MAILPIT_PORT:-8025}:8025"
 
 volumes:
   postgres_data:
