@@ -41,3 +41,6 @@ lerna-debug.log*
 .env.e2e
 
 # O lock é versionado: garante instalação reprodutível e habilita `npm ci` no CI.
+
+# pid e log da API do npm run e2e:up
+.e2e/
