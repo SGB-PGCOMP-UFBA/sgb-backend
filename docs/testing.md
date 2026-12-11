@@ -68,6 +68,19 @@ teste com datas fixas passa hoje e quebra quando o calendário chega nelas.
   `occupiesSlot`, `expectedEndDay`) podem usar datas fixas: o dia vai como
   argumento.
 
+### `npm run test:future`
+
+Roda a suíte inteira com o relógio adiantado 5 anos
+(`vitest.future.config.mts` + `src/common/testing/future-clock.setup.ts`). Só
+o `Date` é falso, e ele já está adiantado quando o spec é importado, então
+datas montadas no topo do arquivo também andam. O CI roda.
+
+- Passou no `npm test` e falhou só aqui? O teste prende uma data fixa ao dia de
+  hoje. Troque a data por `dayFromToday(n)` ou congele o relógio.
+- Quer olhar mais longe? `SGB_TEST_YEARS_AHEAD=10 npm run test:future`.
+- Teste que congela o relógio (`vi.setSystemTime`) não é afetado: ele vence o
+  adiantamento até chamar `vi.useRealTimers()`.
+
 ## Mensagens de validação
 
 O `ValidationPipe` devolve **só a primeira mensagem do primeiro campo com
@@ -84,6 +97,14 @@ Exemplo, em `create-scholarship.dto.ts`: `@IsNotEmpty` fica por último para
 que a falta da sigla responda "Informe a sigla da agência…", e não a mensagem
 do `@MaxLength`.
 
+O lint cobre a parte mecânica: num `*.dto.ts`, decorator de validação sem
+`message` quebra com `[validação] …` (`eslint/validation-messages.js`;
+`IsOptional`, `ValidateIf`, `ValidateNested` e `IsCalendarDay` ficam de fora).
+Os DTOs que já existiam sem as mensagens estão listados em
+`DTOS_WITHOUT_MESSAGES` ([SGB-76](https://linear.app/sgb-pgcomp/issue/SGB-76)); ao escrever as mensagens de
+um, tire-o da lista. A ordem dos decorators continua sendo
+escolha de quem escreve o DTO.
+
 Teste a mensagem, não só a existência do erro (ver
 `create-scholarship.dto.spec.ts`):
 
@@ -91,6 +112,22 @@ Teste a mensagem, não só a existência do erro (ver
 const [error] = await validate(plainToInstance(CreateScholarshipDto, body))
 expect(Object.values(error.constraints ?? {})[0]).toBe('Informe a sigla da agência...')
 ```
+
+## Pre-commit
+
+O `npm ci` instala o hook (husky, `prepare`). A cada commit, o lint-staged
+(`.lintstagedrc.json`) roda `eslint --fix --max-warnings=0` nos `.ts` em
+stage: lint, formatação do Prettier (pelo `eslint-plugin-prettier`) e regras
+de arquitetura. Os testes não rodam no hook, para o commit não travar; o
+`npm test` e o `test:future` rodam no CI.
+
+- **Worktree**: o `core.hooksPath` (`.husky/_`) fica no `.git/config`
+  compartilhado e é relativo, então cada worktree usa a própria `.husky/_`,
+  que só existe depois do `npm ci` nela. Sem isso o commit passa sem hook.
+- O lint-staged guarda um backup temporário no `git stash`, que é
+  compartilhado entre as worktrees, e o apaga no fim. Não rode `git stash pop`
+  sem conferir qual entrada vai sair.
+- `git commit --no-verify` pula o hook, mas o CI roda as mesmas checagens.
 
 ## E2E
 
@@ -180,4 +217,4 @@ Os usuários estão espelhados em `e2e/fixtures/users.ts` do front: mudou aqui,
 mude lá na mesma leva.
 
 `test/app.e2e-spec.ts` (Jest, `npm run test:e2e`) é resto do scaffold do Nest,
-não roda no CI e não é o e2e do projeto (ver [tech-debt.md](tech-debt.md)).
+não roda no CI e não é o e2e do projeto (ver [SGB-77](https://linear.app/sgb-pgcomp/issue/SGB-77)).

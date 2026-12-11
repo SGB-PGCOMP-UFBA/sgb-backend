@@ -17,7 +17,8 @@ ENV NODE_ENV=production
 WORKDIR /app
 
 COPY --chown=node:node package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+# Sem as devDependencies, o script prepare (husky) não existe e quebraria o npm ci.
+RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 
 COPY --from=build --chown=node:node /app/dist ./dist
 

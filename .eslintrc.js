@@ -1,3 +1,10 @@
+const {
+  architectureSettings,
+  architectureRules,
+  architectureOverrides
+} = require('./eslint/architecture')
+const { validationMessagesOverride } = require('./eslint/validation-messages')
+
 module.exports = {
   parser: '@typescript-eslint/parser',
   parserOptions: {
@@ -5,17 +12,18 @@ module.exports = {
     tsconfigRootDir: __dirname,
     sourceType: 'module'
   },
-  plugins: ['@typescript-eslint/eslint-plugin'],
+  plugins: ['@typescript-eslint/eslint-plugin', 'boundaries'],
   extends: [
     'plugin:@typescript-eslint/recommended',
-    'plugin:prettier/recommended',
+    'plugin:prettier/recommended'
   ],
   root: true,
   env: {
     node: true,
     jest: true
   },
-  ignorePatterns: ['.eslintrc.js'],
+  ignorePatterns: ['.eslintrc.js', 'eslint/'],
+  settings: architectureSettings,
   rules: {
     'import/prefer-default-export': 'off',
     '@typescript-eslint/interface-name-prefix': 'off',
@@ -25,5 +33,7 @@ module.exports = {
     '@typescript-eslint/no-explicit-any': 'off',
     '@typescript-eslint/no-empty-function': 'off',
     '@typescript-eslint/no-unused-vars': 'off',
-  }
+    ...architectureRules
+  },
+  overrides: [...architectureOverrides, validationMessagesOverride]
 }

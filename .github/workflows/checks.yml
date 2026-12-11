@@ -62,6 +62,11 @@ jobs:
       - name: "Run Tests"
         run: npm test
 
+      # Roda a suíte de novo com o relógio adiantado 5 anos: um teste preso a
+      # uma data fixa quebra aqui, e não no dia em que o calendário chegar nela.
+      - name: "Run Tests With Future Clock"
+        run: npm run test:future
+
       - name: "Build"
         run: npm run build
 

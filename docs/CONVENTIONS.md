@@ -72,7 +72,7 @@ mesmo com um arquivo só.
     update-<feature>.dto.ts
   entities/
     <feature>.entity.ts
-  repositories/            # a partir do passo 3 do refactor
+  repositories/
     <feature>.repository.ts
     typeorm-<feature>.repository.ts
 ```
@@ -106,16 +106,38 @@ Regras:
 
 1. **Controller não acessa repositório nem entidade do TypeORM.** Ele fala com
    o service e devolve DTO.
-2. **Service não importa outro service de domínio.** Se precisa de dado de
-   outro domínio, injeta o *repositório* daquele domínio.
-3. Orquestração real entre domínios (ex.: importação de CSV que mexe em três
-   agregados) mora num service de orquestração explícito, que pode depender de
-   vários repositórios — e é o único lugar onde isso é permitido.
+2. **Um domínio só fala com outro pelo service.** Se precisa de dado ou de
+   uma ação de outro domínio, injeta o *service* daquele domínio: o módulo
+   dele o exporta (`exports`) e o seu módulo importa o dele. Nunca importe o
+   repositório nem o controller de outro domínio, mesmo que o
+   `DatabaseModule` (`@Global`) deixe injetar.
+3. Entidades (relações do TypeORM), guards e decorators do `auth`, mappers,
+   enums e constantes de outro domínio podem ser importados: são tipos e
+   funções puras, não o domínio fazendo algo.
 4. **Service não injeta `Repository<T>` do TypeORM direto.** Injeta a classe
    abstrata do repositório da feature; o binding concreto vive no
    `DatabaseModule`.
+5. **Camadas de baixo não importam as de cima.** Entidade não importa
+   controller, service, repositório, DTO nem mapper; repositório não importa
+   controller, service nem mapper; DTO não importa controller, service,
+   repositório nem mapper; mapper não importa controller nem service.
 
-A regra 4 chega no passo 3 do refactor; até então valem 1, 2 e 3 para código novo.
+### 4.1 O lint confere
+
+O `npm run lint:ci` (e o pre-commit) quebra quando uma dessas regras é
+violada, com uma mensagem `[arquitetura] …` que diz como corrigir. A
+configuração está em `eslint/architecture.js` (`eslint-plugin-boundaries`):
+
+- a camada vem do sufixo do arquivo (`.controller.ts`, `.service.ts`,
+  `repositories/*.repository.ts`, `.entity.ts`, `.dto.ts`, `.mapper.ts`);
+- o domínio é a pasta logo abaixo de `src/`;
+- imports por `@/` e por `./` contam igual.
+
+Os arquivos que já violavam a regra 2 quando o lint entrou estão listados em
+`KNOWN_CROSS_DOMAIN_REPOSITORIES`, e a correção está na [SGB-75](https://linear.app/sgb-pgcomp/issue/SGB-75). A
+lista só diminui: ao corrigir um, apague-o dela na mesma PR. Não use
+`eslint-disable` para passar por cima de uma regra de arquitetura. `common/`,
+`config/` e os specs ficam fora da regra 2.
 
 ## 5. Comentários
 
