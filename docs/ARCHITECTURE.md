@@ -52,7 +52,8 @@ request → guards → ValidationPipe (DTO) → controller → service → repos
   é o que o service injeta; a implementação é
   `repositories/typeorm-<feature>.repository.ts`. O binding entre as duas, e a
   lista de entidades, ficam em `src/common/database/database.module.ts`, que é
-  `@Global`: um service pode injetar o repositório de outro domínio.
+  `@Global`. Mesmo assim, um service só injeta o repositório do próprio
+  domínio; dado de outro domínio vem pelo service dele.
 - **Entity** (`entities/<feature>.entity.ts`): mapeamento TypeORM. Datas de
   bolsa e matrícula são colunas `date` tratadas como dia de calendário
   (`src/common/utils/calendar-day.util.ts`), sem hora.
@@ -60,6 +61,10 @@ request → guards → ValidationPipe (DTO) → controller → service → repos
   convertem entidade e linhas agregadas na resposta da API.
 
 `pdf-reports` não tem entidade nem repositório.
+
+O lint quebra quando um import fura essas camadas ou quando um módulo usa o
+repositório ou o controller de outro domínio em vez do service: veja
+[CONVENTIONS.md §4.1](CONVENTIONS.md#41-o-lint-confere).
 
 ## Banco e migrations
 

@@ -421,7 +421,7 @@ describe('ScholarshipService', () => {
 
       await service.create({
         ...(VALID_DTO as object),
-        scholarship_ends_at: '2029-01-01'
+        scholarship_ends_at: dayFromToday(800)
       } as never)
 
       expect(repository.create).toHaveBeenCalled()

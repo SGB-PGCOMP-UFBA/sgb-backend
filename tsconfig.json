@@ -26,6 +26,7 @@
     "node_modules",
     "dist",
     "coverage",
-    "vitest.config.mts"
+    "vitest.config.mts",
+    "vitest.future.config.mts"
   ]
 }

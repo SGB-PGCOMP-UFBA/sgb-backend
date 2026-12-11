@@ -6,7 +6,8 @@
     "dist",
     "**/*spec.ts",
     "src/common/testing/**",
-    "vitest.config.mts"
+    "vitest.config.mts",
+    "vitest.future.config.mts"
   ],
   "include": [
     "./src/**/*.ts",
