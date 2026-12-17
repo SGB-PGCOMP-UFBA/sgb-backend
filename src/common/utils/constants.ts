@@ -99,6 +99,12 @@ const constants = {
       QUOTA_NOT_CONFIGURED:
         'Não há vagas concedidas cadastradas para esta bolsa.'
     },
+    capesValidation: {
+      FILE_REQUIRED: 'Envie o arquivo CSV exportado da CAPES.',
+      INVALID_FILE_TYPE: 'O arquivo precisa ser um CSV (.csv).',
+      EMPTY_FILE: 'O arquivo não tem nenhuma linha de bolsa.',
+      MISSING_COLUMNS: 'O arquivo não tem as colunas obrigatórias:'
+    },
     auth: {
       INVALID_CREDENTIALS: 'E-mail, senha ou perfil inválidos.',
       SESSION_EXPIRED: 'Sua sessão expirou. Entre novamente.',
