@@ -54,20 +54,30 @@ export class ScholarshipMonthlyReportService {
       scholarships: scholarships.map(toReportRow)
     }
 
-    await Promise.all(
+    const results = await Promise.allSettled(
       admins.map((admin) =>
-        this.emailService.sendEmail({
-          to: admin.email,
-          subject: `Bolsas encerrando em ${context.monthLabel}`,
-          template: 'notify-admin-scholarships-ending',
-          context: { ...context, name: admin.name }
-        })
+        this.emailService.sendEmail(
+          {
+            to: admin.email,
+            subject: `Bolsas encerrando em ${context.monthLabel}`,
+            template: 'notify-admin-scholarships-ending',
+            context: { ...context, name: admin.name }
+          },
+          { throwOnError: true }
+        )
       )
     )
 
-    this.logger.log(
-      `Monthly report with [${scholarships.length}] scholarships sent to [${admins.length}] admins.`
-    )
+    const failed = results.filter(({ status }) => status === 'rejected').length
+    const sent = admins.length - failed
+    const summary = `Monthly report with [${scholarships.length}] scholarships: [${sent}] admins sent, [${failed}] failed.`
+
+    if (failed > 0) {
+      this.logger.error(summary)
+      return
+    }
+
+    this.logger.log(summary)
   }
 }
 
