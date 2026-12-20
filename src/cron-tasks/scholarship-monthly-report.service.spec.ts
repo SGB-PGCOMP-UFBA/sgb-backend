@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   makeAdmin,
@@ -36,8 +37,15 @@ describe('ScholarshipMonthlyReportService', () => {
   let userRepository: { findAllByType: ReturnType<typeof vi.fn> }
   let emailService: { sendEmail: ReturnType<typeof vi.fn> }
   let service: ScholarshipMonthlyReportService
+  let loggerLog: ReturnType<typeof vi.spyOn>
+  let loggerError: ReturnType<typeof vi.spyOn>
 
   beforeEach(() => {
+    loggerLog = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => {})
+    loggerError = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => {})
+
     vi.useFakeTimers()
     vi.setSystemTime(PRIMEIRO_DIA_DO_MES)
 
@@ -58,6 +66,7 @@ describe('ScholarshipMonthlyReportService', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('consulta o intervalo do mês corrente', async () => {
@@ -145,5 +154,65 @@ describe('ScholarshipMonthlyReportService', () => {
     expect(enviado.context.scholarships[0].agencyName).toBe(
       'OUTRAS – Projeto Petrobras'
     )
+  })
+
+  describe('resultado do envio', () => {
+    beforeEach(() => {
+      scholarshipRepository.findAllEndingBetween.mockResolvedValue([
+        buildScholarship(1, 'Maria Souza', '2026-09-10'),
+        buildScholarship(2, 'João Lima', '2026-09-25')
+      ])
+      userRepository.findAllByType.mockResolvedValue([
+        makeAdmin({ id: 3, name: 'Carlos Lima', email: 'carlos@ufba.br' }),
+        makeAdmin({ id: 4, name: 'Ana Dias', email: 'ana@ufba.br' }),
+        makeAdmin({ id: 5, name: 'Rita Melo', email: 'rita@ufba.br' })
+      ])
+    })
+
+    it('pede ao EmailService que propague a falha de envio', async () => {
+      await service.notifyAdminsAboutScholarshipsEndingThisMonth()
+
+      for (const [, options] of emailService.sendEmail.mock.calls) {
+        expect(options).toEqual({ throwOnError: true })
+      }
+    })
+
+    it('quando todos os envios dão certo, registra os enviados sem erro', async () => {
+      await service.notifyAdminsAboutScholarshipsEndingThisMonth()
+
+      expect(loggerLog).toHaveBeenCalledWith(
+        'Monthly report with [2] scholarships: [3] admins sent, [0] failed.'
+      )
+      expect(loggerError).not.toHaveBeenCalled()
+    })
+
+    it('quando um envio falha, os demais admins ainda recebem e o resumo sai como erro', async () => {
+      emailService.sendEmail
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('SMTP indisponível'))
+        .mockResolvedValueOnce(undefined)
+
+      await service.notifyAdminsAboutScholarshipsEndingThisMonth()
+
+      expect(emailService.sendEmail).toHaveBeenCalledTimes(3)
+      expect(loggerError).toHaveBeenCalledWith(
+        'Monthly report with [2] scholarships: [2] admins sent, [1] failed.'
+      )
+    })
+
+    it('quando todos os envios falham, o resumo sai como erro com zero enviados', async () => {
+      emailService.sendEmail.mockRejectedValue(new Error('SMTP indisponível'))
+
+      await expect(
+        service.notifyAdminsAboutScholarshipsEndingThisMonth()
+      ).resolves.toBeUndefined()
+
+      expect(loggerError).toHaveBeenCalledWith(
+        'Monthly report with [2] scholarships: [0] admins sent, [3] failed.'
+      )
+      expect(loggerLog).not.toHaveBeenCalledWith(
+        expect.stringContaining('sent,')
+      )
+    })
   })
 })
